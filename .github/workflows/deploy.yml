@@ -23,17 +23,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            videos/package-lock.json
       - run: npm ci
       - run: npm test
       - run: npm run build
       - run: cp dist/index.html dist/404.html
-      # Videos-App (vorläufig im Unterordner videos/) unter /gesundheit/videos/
-      - run: npm ci && npm test && npm run build
-        working-directory: videos
-      - run: cp -r videos/dist dist/videos
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
