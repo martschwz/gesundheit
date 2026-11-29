@@ -2,6 +2,9 @@
 
 Persönliche Gesundheits- und Abnehm-App für eine Person (ein Login). Der Nutzer pflegt den Code ausschließlich über Claude; Erklärungen auf Deutsch, einfach und ohne Fachjargon. Technik und Aufbau bewusst wie bei der Lernapp (`martschwz/lernapp`).
 
+## Unterordner `videos/`
+Vorläufig liegt hier auch die eigenständige YouTube-Organisations-App des Nutzers (eigene Hinweise in `videos/CLAUDE.md`). Sie wird im selben Workflow mitveröffentlicht (`/gesundheit/videos/`); die Gesundheits-App schließt diesen Pfad per `navigateFallbackDenylist` aus ihrem Service Worker aus. Root-Tests laufen nur über `src/`.
+
 ## Technik
 - React 18 + TypeScript + Vite 6, PWA über `vite-plugin-pwa`. Kein Router: `src/App.tsx` schaltet Ansichten über einen `view`-State.
 - Supabase (Auth mit E-Mail/Passwort, Postgres mit RLS „owner = auth.uid()“). Nutzt das Supabase-Projekt der Lernapp mit (kostenloser Tarif erlaubt kein weiteres Projekt); eigene Tabellennamen, eigener Login, eigener Auth-`storageKey` (`gesundheit-auth`), damit sich die Apps auf derselben Domain nicht gegenseitig abmelden. Tabellennamen nie mit denen der Lernapp kollidieren lassen. Verbindungsdaten in `src/config.ts`.

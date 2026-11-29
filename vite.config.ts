@@ -29,10 +29,12 @@ export default defineConfig({
       workbox: {
         globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
         navigateFallback: "/gesundheit/index.html",
+        // Die Videos-App liegt im Unterordner /gesundheit/videos/ und hat ihren eigenen Service Worker
+        navigateFallbackDenylist: [/^\/gesundheit\/videos\//],
         // Benachrichtigungen (Erinnerungen) – siehe public/push-sw.js
         importScripts: ["push-sw.js"],
       },
     }),
   ],
-  test: { environment: "node" },
+  test: { environment: "node", include: ["src/**/*.test.ts"] },
 } as never);
