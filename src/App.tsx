@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useStore } from "./lib/store";
 import { CONFIGURED } from "./config";
+import { supabase } from "./lib/supabase";
 import { Login } from "./views/Login";
 import { Me, ProfileForm } from "./views/Me";
 import { Today } from "./views/Today";
@@ -71,6 +72,12 @@ export default function App() {
             <h2>Willkommen!</h2>
             <p className="muted" style={{ margin: 0 }}>Ein paar Angaben, dann rechnet die App dein persönliches Kalorienziel aus. Du kannst alles später unter „Ich“ ändern.</p>
             <ProfileForm onSaved={() => go("today", { day: dayKey() })} />
+            <div className="row small muted" style={{ borderTop: "1px solid var(--line)", paddingTop: 12 }}>
+              <span>Angemeldet als {session.user.email}</span>
+              <span className="spacer" />
+              <button className="btn sm" onClick={() => supabase.auth.signOut()}>Abmelden</button>
+            </div>
+            <p className="small muted" style={{ margin: 0 }}>Falsches Konto? Abmelden und mit der richtigen E-Mail-Adresse anmelden – deine Daten bleiben beim jeweiligen Konto gespeichert.</p>
           </section>
         ) : (
           <div key={`${view}-${nonce}`}>
