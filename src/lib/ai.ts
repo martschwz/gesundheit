@@ -1,5 +1,5 @@
 import { supabase } from "./supabase";
-import type { FoodItem } from "./types";
+import type { FoodItem, Slot } from "./types";
 import { functionError } from "./fnError";
 
 /** Bild verkleinern (spart Datenvolumen und Kosten), Ergebnis als Base64-JPEG. */
@@ -34,4 +34,21 @@ export async function estimateMeal(input: { file?: File | null; text?: string })
     fat: round(i.fat),
   }));
   return { title: String(data?.title ?? ""), items, hint: String(data?.hint ?? "") };
+}
+
+export type DayEstimate = { meals: { slot: Slot; title: string; items: FoodItem[] }[]; hint: string };
+const SLOT_KEYS: Slot[] = ["fruehstueck", "mittag", "abend", "snack"];
+
+/** Abendcheck: einen ganzen Tag in Worten in einzelne Mahlzeiten aufteilen. */
+export async function estimateDay(text: string, existing: string[]): Promise<DayEstimate> {
+  if (!navigator.onLine) throw new Error("Für den Abendcheck braucht die App Internet.");
+  const { data, error } = await supabase.functions.invoke("estimate-meal", { body: { mode: "day", text, existing } });
+  if (error) throw await functionError(error, "Der Abendcheck", "KI-Schätzung");
+  if (!Array.isArray(data?.meals)) throw new Error("Die Funktion estimate-meal in Supabase ist noch die alte Fassung. Bitte den neuen Code von GitHub einfügen und Deploy klicken.");
+  const meals = (data.meals as { slot: string; title: string; items: FoodItem[] }[]).map((m) => ({
+    slot: (SLOT_KEYS.includes(m.slot as Slot) ? m.slot : "snack") as Slot,
+    title: String(m.title ?? ""),
+    items: (m.items ?? []).map((i) => ({ name: String(i.name ?? ""), amount: String(i.amount ?? ""), kcal: round(i.kcal), protein: round(i.protein), carbs: round(i.carbs), fat: round(i.fat) })),
+  })).filter((m) => m.items.length);
+  return { meals, hint: String(data?.hint ?? "") };
 }

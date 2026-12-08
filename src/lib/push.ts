@@ -5,7 +5,7 @@ import type { ReminderItem } from "./types";
 
 export const REMINDERS: { key: string; label: string; text: string; time: string; on: boolean }[] = [
   { key: "wiegen", label: "⚖️ Wiegen", text: "Morgens, wenn du dich noch nicht gewogen hast", time: "07:30", on: true },
-  { key: "essen", label: "🍽️ Essen eintragen", text: "Abends, wenn heute weniger als 2 Mahlzeiten eingetragen sind", time: "20:00", on: true },
+  { key: "essen", label: "🌙 Abendcheck", text: "Abends, wenn heute kaum etwas eingetragen ist – dann kurz den Tag erzählen", time: "20:00", on: true },
   { key: "trinken", label: "💧 Trinken", text: "Nachmittags, wenn du weniger als die Hälfte getrunken hast", time: "15:00", on: true },
   { key: "bp_morgen", label: "❤️ Blutdruck morgens", text: "Wenn heute noch nicht gemessen", time: "08:00", on: false },
   { key: "bp_abend", label: "❤️ Blutdruck abends", text: "Wenn heute abends noch nicht gemessen", time: "20:30", on: false },

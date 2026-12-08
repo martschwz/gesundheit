@@ -1,25 +1,42 @@
 import { useState } from "react";
 import { newId, ownerId, remove, upsert, useStore } from "../lib/store";
-import { SLOTS, fmt, goals, parseNum, sum } from "../lib/calc";
+import { SLOTS, fmt, goals, parseNum, slotForHour, sum } from "../lib/calc";
+import { ROUGH, addPhotos, addRough, dropJob, rateDay, retryJob, saveMeal, useJobs } from "../lib/quick";
+import { RATINGS } from "./CheckIn";
 import { addDays, dayKey, formatDay } from "../lib/date";
 import { currentKg, weightPoints } from "../lib/selectors";
 import type { Meal, Settings } from "../lib/types";
 import type { Go } from "../App";
 import { Bar, Confirm, Ring, toast } from "../components/ui";
 import { WaterCard } from "./Values";
-import { streak } from "../lib/achievements";
+import { activeDays, streak } from "../lib/achievements";
 
 export function Today({ day, setDay, settings, go }: { day: string; setDay: (d: string) => void; settings: Settings; go: Go }) {
   const allMeals = useStore((s) => s.data.meals);
   const weights = useStore((s) => s.data.weights);
   const favorites = useStore((s) => s.data.favorites);
   const outdated = useStore((s) => s.schemaOutdated);
+  const ratings = useStore((s) => s.data.day_ratings);
+  const ratingsOk = useStore((s) => !s.missing.includes("day_ratings"));
+  const mode = useStore((s) => s.data.prefs[0]?.mode ?? "genau");
+  const jobs = useJobs();
   const meals = allMeals.filter((m) => m.day === day).sort((a, b) => a.created_at.localeCompare(b.created_at));
   const kg = currentKg(weightPoints(weights), settings);
   const g = goals(settings, kg);
   const total = sum(meals);
   const today = dayKey();
   const isToday = day === today;
+  const light = mode === "leicht";
+  const rating = ratings.find((r) => r.day === day)?.rating;
+  // Ampel: im leichten Modus immer, sonst abends bzw. für vergangene Tage, wenn kaum etwas eingetragen ist
+  const showAmpel = ratingsOk && (light || ((!isToday || new Date().getHours() >= 18) && meals.length < 2) || !!rating);
+
+  function photos(list: FileList | null) {
+    const files = [...(list ?? [])].filter((f) => f.type.startsWith("image/"));
+    if (!files.length) return;
+    addPhotos(files, day);
+    toast(files.length > 1 ? `${files.length} Fotos werden geschätzt …` : "Foto wird geschätzt …");
+  }
 
   function toFavorite(m: Meal) {
     if (favorites.some((f) => f.title.trim().toLowerCase() === m.title.trim().toLowerCase())) return toast("Ist schon ein Favorit");
@@ -32,12 +49,14 @@ export function Today({ day, setDay, settings, go }: { day: string; setDay: (d: 
       <div className="daynav">
         <button className="btn sm" onClick={() => setDay(addDays(day, -1))} aria-label="Tag zurück">‹</button>
         <div className="center"><h2>{formatDay(day, today)}</h2>
-          {isToday && (() => { const s = streak(allMeals.map((m) => m.day)); return s.current > 1 ? <button className="streakchip" onClick={() => go("coach")}>🔥 {s.current} Tage am Stück</button> : null; })()}
+          {isToday && (() => { const s = streak(activeDays({ meals: allMeals, ratings })); return s.current > 1 ? <button className="streakchip" onClick={() => go("coach")}>🔥 {s.current} Tage am Stück dabei</button> : null; })()}
         </div>
         <button className="btn sm" onClick={() => setDay(addDays(day, 1))} disabled={day >= today} aria-label="Tag vor">›</button>
       </div>
 
-      <section className="card today">
+      {light && showAmpel && <Ampel day={day} rating={rating} light />}
+
+      {(!light || meals.length > 0) && <section className="card today">
         <Ring eaten={total.kcal} goal={g.kcal} />
         <div className="grid" style={{ gap: 10, alignContent: "center" }}>
           <div className="small muted"><b className="ink">{fmt(total.kcal)}</b> von {fmt(g.kcal)} kcal gegessen</div>
@@ -45,13 +64,22 @@ export function Today({ day, setDay, settings, go }: { day: string; setDay: (d: 
           <Bar label="Kohlenhydrate" value={total.carbs} />
           <Bar label="Fett" value={total.fat} />
         </div>
-      </section>
+      </section>}
 
       <section className="addbar" aria-label="Essen eintragen">
-        <button className="btn primary big" onClick={() => go("add", { day, mode: "foto" })}>📷 Foto</button>
-        <button className="btn big" onClick={() => go("add", { day, mode: "text" })}>✏️ Beschreiben</button>
-        <button className="btn big" onClick={() => go("add", { day, mode: "favorit" })}>⭐ Favoriten</button>
+        <label className="btn primary big">📷 Foto
+          <input type="file" accept="image/*" capture="environment" className="sr" onChange={(e) => { photos(e.target.files); e.target.value = ""; }} />
+        </label>
+        <label className="btn big">🖼️ Fotos nach­tragen
+          <input type="file" accept="image/*" multiple className="sr" onChange={(e) => { photos(e.target.files); e.target.value = ""; }} />
+        </label>
+        <button className="btn big" onClick={() => go("check", { day })}>🌙 Tag erzählen</button>
+        <button className="btn big" onClick={() => go("add", { day, mode: "favorit" })}>✏️ Mehr …</button>
       </section>
+
+      {jobs.length > 0 && <Jobs />}
+      <Quick day={day} />
+      {!light && showAmpel && <Ampel day={day} rating={rating} />}
 
       {isToday && !weights.some((w) => w.day === today) && <QuickWeight />}
       {!outdated && <WaterCard day={day} settings={settings} compact />}
@@ -78,7 +106,7 @@ export function Today({ day, setDay, settings, go }: { day: string; setDay: (d: 
           </section>
         );
       })}
-      {!meals.length && <p className="muted center">Noch nichts eingetragen. Fotografiere einfach deine nächste Mahlzeit.</p>}
+      {!meals.length && <p className="muted center">{light ? "Kein Stress: Ein Foto, ein Satz oder die Ampel genügt." : "Noch nichts eingetragen. Fotografiere einfach deine nächste Mahlzeit."}</p>}
     </div>
   );
 }
@@ -99,5 +127,80 @@ function QuickWeight() {
       <input type="text" inputMode="decimal" placeholder="kg" value={v} onChange={(e) => setV(e.target.value)} style={{ width: 110 }} aria-label="Gewicht in kg" />
       <button className="btn primary">Speichern</button>
     </form>
+  );
+}
+
+/** Fotos, die gerade im Hintergrund geschätzt werden. */
+function Jobs() {
+  const jobs = useJobs();
+  return (
+    <section className="card grid" style={{ gap: 8 }}>
+      {jobs.map((j) => (
+        <div key={j.id} className="job">
+          <img src={j.preview} alt="" />
+          <div className="grid" style={{ gap: 2, minWidth: 0 }}>
+            {j.status === "fehler" ? <>
+              <b className="bad-text">Schätzung hat nicht geklappt</b>
+              <span className="small muted">{j.error}</span>
+              <div className="row"><button className="btn sm" onClick={() => retryJob(j.id)}>Nochmal</button><button className="btn sm ghost" onClick={() => dropJob(j.id)}>Verwerfen</button></div>
+            </> : <>
+              <b>{j.status === "läuft" ? "Wird geschätzt …" : "Wartet …"}</b>
+              <span className="small muted">{formatDay(j.day)} · wird automatisch eingetragen. Bitte die App kurz offen lassen.</span>
+            </>}
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/** Mit einem Tipp eintragen: Gewohntes (Favoriten, gestern) und grobe Schätzungen. */
+function Quick({ day }: { day: string }) {
+  const meals = useStore((s) => s.data.meals);
+  const favorites = useStore((s) => s.data.favorites);
+  const [open, setOpen] = useState(false);
+  const slot = slotForHour(new Date().getHours());
+  const yesterday = meals.filter((m) => m.day === addDays(day, -1));
+  const seen = new Set<string>();
+  const usual = [
+    ...[...favorites].sort((a, b) => b.uses - a.uses).map((f) => ({ key: "f" + f.id, title: f.title, kcal: f.kcal, items: f.items, fav: f })),
+    ...yesterday.map((m) => ({ key: "m" + m.id, title: m.title, kcal: m.kcal, items: m.items, fav: undefined })),
+  ].filter((u) => { const k = u.title.trim().toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
+
+  function add(u: (typeof usual)[number]) {
+    saveMeal({ day, slot, title: u.title, items: u.items, source: u.fav ? "favorit" : "hand" });
+    if (u.fav) upsert("favorites", [{ ...u.fav, uses: u.fav.uses + 1 }]);
+    toast(`${u.title} eingetragen`);
+  }
+  const shown = open ? usual.slice(0, 12) : usual.slice(0, 4);
+  return (
+    <section className="card grid" style={{ gap: 10 }}>
+      <div className="row"><b>⚡ Schnell eintragen</b><span className="spacer" /><span className="small muted">ein Tipp genügt</span></div>
+      {usual.length > 0 && <>
+        <span className="small muted">Wie gewohnt</span>
+        <div className="chips">
+          {shown.map((u) => <button key={u.key} className="chipbtn" onClick={() => add(u)}>{u.title} <span className="muted">· {fmt(u.kcal)}</span></button>)}
+          {usual.length > 4 && !open && <button className="chipbtn ghost" onClick={() => setOpen(true)}>Mehr …</button>}
+        </div>
+      </>}
+      <span className="small muted">Grob geschätzt – wenn du nicht genau weißt, was drin war</span>
+      <div className="chips">
+        {ROUGH.map((r) => <button key={r.label} className="chipbtn" onClick={() => { addRough(day, r); toast(`${r.label} (~${r.kcal} kcal) eingetragen`); }}>{r.label} <span className="muted">· ~{r.kcal}</span></button>)}
+      </div>
+    </section>
+  );
+}
+
+/** Tagesampel: den Tag mit einem Tipp bewerten. */
+function Ampel({ day, rating, light }: { day: string; rating?: string; light?: boolean }) {
+  return (
+    <section className="card grid" style={{ gap: 8 }}>
+      <b>{light ? "Wie läuft dein Tag?" : "Keine Zeit zum Eintragen? Dann bewerte den Tag kurz:"}</b>
+      <div className="ampel">
+        {RATINGS.map(([k, icon, label]) => (
+          <button key={k} aria-pressed={rating === k} onClick={() => { rateDay(day, k); toast(`${label} – gespeichert`); }}>{icon}<span>{label}</span></button>
+        ))}
+      </div>
+    </section>
   );
 }

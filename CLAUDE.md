@@ -10,7 +10,7 @@ Persönliche Gesundheits- und Abnehm-App für eine Person (ein Login). Der Nutze
 - Handy des Nutzers: Xiaomi (Android) mit Honor Watch GS Pro über Huawei Health. Uhr-Daten vorerst von Hand; Huawei bietet Web-Apps keinen direkten Zugriff.
 
 ## Daten (`supabase/migrations/`)
-`settings` (eine Zeile: Geschlecht, Geburtsjahr, Größe, Start-/Zielgewicht, Aktivitätsfaktor, Tempo kg/Woche, optionale eigene Ziele), `weights` (ein Wert pro Tag), `meals` (Mahlzeit mit `items` als JSON: name, amount, kcal, protein, carbs, fat; Summen zusätzlich als Spalten), `favorites`. Migration 0002: `daily` (owner+day: water_ml, steps, sleep_hours, sleep_quality 1–5), `measurements` (id, kind `bp`/`glucose`/`waist`/`belly`/`hip`/`bodyfat`, day, time, v1/v2/v3 – Blutdruck: oben/unten/Puls; Blutzucker mg/dl mit `tag` nuechtern/vor/nach/sonst), `labs` (day, name, value, unit). Migration 0003: `reminder_settings` (owner: items [{key, enabled, time}], tz), `push_subscriptions` (endpoint, subscription), nur für den Server (RLS ohne Regeln): `push_config` (VAPID-Schlüssel, wird von der Funktion erzeugt; `cron_token`), `reminder_log` (verhindert doppelte Erinnerungen); pg_cron ruft alle 15 Min. die Funktion `reminders` (action `tick`) auf. Alle Zeilen haben `owner`.
+`settings` (eine Zeile: Geschlecht, Geburtsjahr, Größe, Start-/Zielgewicht, Aktivitätsfaktor, Tempo kg/Woche, optionale eigene Ziele), `weights` (ein Wert pro Tag), `meals` (Mahlzeit mit `items` als JSON: name, amount, kcal, protein, carbs, fat; Summen zusätzlich als Spalten), `favorites`. Migration 0002: `daily` (owner+day: water_ml, steps, sleep_hours, sleep_quality 1–5), `measurements` (id, kind `bp`/`glucose`/`waist`/`belly`/`hip`/`bodyfat`, day, time, v1/v2/v3 – Blutdruck: oben/unten/Puls; Blutzucker mg/dl mit `tag` nuechtern/vor/nach/sonst), `labs` (day, name, value, unit). Migration 0003: `reminder_settings` (owner: items [{key, enabled, time}], tz), `push_subscriptions` (endpoint, subscription), nur für den Server (RLS ohne Regeln): `push_config` (VAPID-Schlüssel, wird von der Funktion erzeugt; `cron_token`), `reminder_log` (verhindert doppelte Erinnerungen); pg_cron ruft alle 15 Min. die Funktion `reminders` (action `tick`) auf. Migration 0004: `day_ratings` (owner+day, rating gut/okay/viel), `prefs` (owner, mode genau/leicht). Alle Zeilen haben `owner`.
 Schemaänderungen immer als neue Datei `supabase/migrations/000N_….sql` (idempotent), neue Tabellen in `OPTIONAL_TABLES` (store.ts) aufnehmen und dem Nutzer sagen, dass er sie im SQL Editor ausführen muss.
 
 ## Wichtige Dateien
@@ -23,6 +23,8 @@ Schemaänderungen immer als neue Datei `supabase/migrations/000N_….sql` (idemp
 - `src/lib/achievements.ts` – Serien (`streak`) und Erfolge, nur aus vorhandenen Daten berechnet; `useAchievementToasts` meldet neue Erfolge.
 - `src/lib/coachContext.ts` – Textzusammenfassung der Daten (14 Tage) für den Coach; `src/lib/coach.ts` ruft die Edge Function `coach` (claude-haiku-5-5) auf, Gesprächsverlauf nur im localStorage.
 - `src/lib/push.ts` + `public/push-sw.js` (per `workbox.importScripts` im Service Worker) + Edge Function `reminders` (Verify JWT aus; `publicKey`, `test`, `tick` mit `cron_token`). `REMINDERS` definiert die Erinnerungsarten, Bedingungen stehen in der Funktion.
+- `src/lib/quick.ts` – Schnell-Eintrag: `addPhotos` (Fotos im Hintergrund schätzen und direkt speichern, Tag/Mahlzeit aus der Aufnahmezeit), `ROUGH`/`addRough` (grobe Schätzungen), `saveMeal`, `rateDay`, `setMode`. Serien zählen Tage mit Mahlzeit ODER Ampel (`activeDays`).
+- `src/views/CheckIn.tsx` – Abendcheck: Tag in Worten → `estimateDay` (estimate-meal mit `mode: "day"`) → mehrere Mahlzeiten; Benachrichtigung „essen“ öffnet `?view=check`.
 - `src/views/Coach.tsx` (Serien, Wochenrückblick, Chat, Erfolge), `Reminders.tsx` (in „Ich“).
 - `src/views/Today.tsx` (Kalorienring, Mahlzeiten, Wasser, Serien-Hinweis), `MealEditor.tsx` (Foto/Text/Favorit/Hand → prüfen → speichern), `Weight.tsx` (Eingabe, Diagramm, Prognose), `Me.tsx` (Profil, Ziele, Abmelden).
 
@@ -30,6 +32,9 @@ Schemaänderungen immer als neue Datei `supabase/migrations/000N_….sql` (idemp
 - Vor jedem Commit: `npx tsc --noEmit`, `npm test`, `npm run build`.
 - Texte in der App auf Deutsch, kurz und freundlich, nicht belehrend.
 - Gesundheit: keine Ziele unter der Kalorien-Untergrenze vorschlagen, kein Untergewicht als Ziel; Hinweis, dass die App keine ärztliche Beratung ersetzt.
+
+## Nutzer-Wunsch (Dez. 2026)
+Dranbleiben ist wichtiger als Genauigkeit; Hürden sind Vergessen und unklare Mahlzeiten (Restaurant, Naschen). Neue Funktionen daran messen: so wenig Tipps wie möglich, grob ist okay.
 
 ## Fahrplan
 - **Etappe 1 (fertig):** Profil + Kalorienziel, Essen per Foto/Text/Favorit/Hand, Gewicht mit Trend und Prognose.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { achievements, streak } from "../achievements";
+import { achievements, activeDays, streak } from "../achievements";
 import { coachContext } from "../coachContext";
 import { addDays } from "../date";
 import type { Meal, Settings } from "../types";
@@ -16,6 +16,10 @@ describe("Serien", () => {
   });
   it("läuft ab gestern weiter, wenn heute noch nichts da ist", () => {
     expect(streak(["2026-11-23", "2026-11-24"], "2026-11-25").current).toBe(2);
+  });
+  it("zählt auch Tage, die nur mit der Ampel bewertet wurden", () => {
+    const days = activeDays({ meals: [meal("2026-11-24")], ratings: [{ owner: "x", day: "2026-11-25", rating: "okay" }] });
+    expect(streak(days, "2026-11-25").current).toBe(2);
   });
   it("bricht bei einer Lücke ab, merkt sich aber die beste Serie", () => {
     expect(streak(["2026-11-01", "2026-11-02", "2026-11-03", "2026-11-04", "2026-11-24"], "2026-11-25")).toEqual({ current: 1, best: 4 });

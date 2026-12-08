@@ -35,7 +35,8 @@ export function coachContext(d: AchData & { favorites: { title: string; kcal: nu
     const ms = d.meals.filter((m) => m.day === day);
     const n = sum(ms);
     const dl = d.daily.find((x) => x.day === day);
-    add(`${day}: ${ms.length ? `${fmt(n.kcal)} kcal / ${fmt(n.protein)} g / ${ms.length}` : "nichts eingetragen"} / ${dl?.water_ml ? `${fmt(dl.water_ml / 1000, 1)} l` : "-"} / ${dl?.steps ?? "-"} / ${dl?.sleep_hours ? formatDuration(dl.sleep_hours) : "-"}`);
+    const rt = d.ratings?.find((r) => r.day === day)?.rating;
+    add(`${day}${rt ? ` (selbst bewertet: ${rt})` : ""}: ${ms.length ? `${fmt(n.kcal)} kcal / ${fmt(n.protein)} g / ${ms.length}` : "nichts eingetragen"} / ${dl?.water_ml ? `${fmt(dl.water_ml / 1000, 1)} l` : "-"} / ${dl?.steps ?? "-"} / ${dl?.sleep_hours ? formatDuration(dl.sleep_hours) : "-"}`);
   }
 
   const recent = (kind: string, days: number) => d.measurements.filter((m) => m.kind === kind && diffDays(m.day, today) < days).sort((a, b) => b.day.localeCompare(a.day) || b.time.localeCompare(a.time));

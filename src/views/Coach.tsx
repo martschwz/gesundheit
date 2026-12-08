@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "../lib/store";
-import { achievements, streak } from "../lib/achievements";
+import { achievements, activeDays, streak } from "../lib/achievements";
 import { ask, loadChat, loadWeek, saveChat, weekReview, type ChatMsg } from "../lib/coach";
 import { dayKey, diffDays, formatDay } from "../lib/date";
 import type { Settings } from "../lib/types";
@@ -27,14 +27,15 @@ export function Coach({ settings }: { settings: Settings }) {
 
 function Streaks() {
   const meals = useStore((s) => s.data.meals);
+  const ratings = useStore((s) => s.data.day_ratings);
   const weights = useStore((s) => s.data.weights);
-  const food = streak(meals.map((m) => m.day));
+  const food = streak(activeDays({ meals, ratings }));
   const scale = streak(weights.map((w) => w.day));
   const today = dayKey();
-  const loggedToday = meals.some((m) => m.day === today);
+  const loggedToday = activeDays({ meals, ratings }).includes(today);
   return (
     <section className="streaks">
-      <div className="streak"><span className="big">🔥 {food.current}</span><span>{food.current === 1 ? "Tag" : "Tage"} Essen eingetragen{!loggedToday && food.current > 0 ? " – heute noch eintragen!" : ""}</span><span className="muted small">Rekord: {food.best}</span></div>
+      <div className="streak"><span className="big">🔥 {food.current}</span><span>{food.current === 1 ? "Tag" : "Tage"} dabei{!loggedToday && food.current > 0 ? " – heute noch eintragen!" : ""}</span><span className="muted small">Rekord: {food.best}</span></div>
       <div className="streak"><span className="big">⚖️ {scale.current}</span><span>{scale.current === 1 ? "Tag" : "Tage"} gewogen</span><span className="muted small">Rekord: {scale.best}</span></div>
     </section>
   );
@@ -116,7 +117,7 @@ function Chat() {
 
 function Achievements({ settings }: { settings: Settings }) {
   const d = useStore((s) => s.data);
-  const list = achievements({ settings, weights: d.weights, meals: d.meals, daily: d.daily, measurements: d.measurements, labs: d.labs });
+  const list = achievements({ settings, weights: d.weights, meals: d.meals, daily: d.daily, measurements: d.measurements, labs: d.labs, ratings: d.day_ratings });
   const done = list.filter((a) => a.done);
   return (
     <section className="card grid">

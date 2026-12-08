@@ -2,7 +2,7 @@
 import { goals, sum, trend } from "./calc";
 import { addDays, dayKey, diffDays } from "./date";
 import { STEPS_GOAL, waterGoal } from "./health";
-import type { Daily, Lab, Meal, Measurement, Settings, Weight } from "./types";
+import type { Daily, DayRating, Lab, Meal, Measurement, Settings, Weight } from "./types";
 
 export type Streak = { current: number; best: number };
 
@@ -22,7 +22,10 @@ export function streak(days: Iterable<string>, today = dayKey()): Streak {
   return { current, best };
 }
 
-export type AchData = { settings: Settings; weights: Weight[]; meals: Meal[]; daily: Daily[]; measurements: Measurement[]; labs: Lab[] };
+export type AchData = { settings: Settings; weights: Weight[]; meals: Meal[]; daily: Daily[]; measurements: Measurement[]; labs: Lab[]; ratings?: DayRating[] };
+
+/** Tage, an denen man „dabei“ war: Essen eingetragen oder den Tag bewertet. */
+export const activeDays = (d: { meals: Meal[]; ratings?: DayRating[] }) => [...d.meals.map((m) => m.day), ...(d.ratings ?? []).map((r) => r.day)];
 export type Achievement = { id: string; icon: string; title: string; text: string; done: boolean; progress?: [number, number] };
 
 export function achievements(d: AchData, today = dayKey()): Achievement[] {
@@ -33,7 +36,7 @@ export function achievements(d: AchData, today = dayKey()): Achievement[] {
   const total = s.start_weight - s.target_weight;
   const share = total > 0 ? lost / total : 0;
   const g = goals(s, kg);
-  const mealDays = streak(d.meals.map((m) => m.day), today);
+  const mealDays = streak(activeDays(d), today);
   const weighDays = streak(d.weights.map((w) => w.day), today);
 
   // Tage mit vollständigem Tagebuch (mind. 2 Mahlzeiten), außer heute
@@ -53,9 +56,9 @@ export function achievements(d: AchData, today = dayKey()): Achievement[] {
     list.push({ id, icon, title, text, done: value >= target, progress: [Math.min(value, target), target] });
 
   add("start", "🌱", "Losgelegt", "Erste Mahlzeit eingetragen", d.meals.length, 1);
-  add("serie7", "🔥", "Eine Woche dran", "7 Tage am Stück Essen eingetragen", mealDays.best, 7);
-  add("serie30", "🔥", "Ein Monat dran", "30 Tage am Stück Essen eingetragen", mealDays.best, 30);
-  add("serie100", "💯", "Hundert Tage", "100 Tage am Stück Essen eingetragen", mealDays.best, 100);
+  add("serie7", "🔥", "Eine Woche dran", "7 Tage am Stück dabei gewesen", mealDays.best, 7);
+  add("serie30", "🔥", "Ein Monat dran", "30 Tage am Stück dabei gewesen", mealDays.best, 30);
+  add("serie100", "💯", "Hundert Tage", "100 Tage am Stück dabei gewesen", mealDays.best, 100);
   add("waage7", "⚖️", "Waagen-Woche", "7 Tage am Stück gewogen", weighDays.best, 7);
   for (const k of [1, 3, 5, 10, 15, 20]) if (k <= Math.max(total, 1) + 0.01) add(`minus${k}`, "📉", `−${k} kg`, `${k} kg weniger als am Start`, Math.max(0, Math.round(lost * 10) / 10), k);
   for (const p of [25, 50, 75]) add(`ziel${p}`, "🎯", `${p} % geschafft`, `${p} % des Weges zum Wunschgewicht`, Math.max(0, Math.round(share * 100)), p);
@@ -67,5 +70,6 @@ export function achievements(d: AchData, today = dayKey()): Achievement[] {
   add("blutdruck", "❤️", "Herz im Blick", "Blutdruck 14-mal gemessen", bp, 14);
   add("massband", "📏", "Maßband-Fan", "Taille 4-mal gemessen", body, 4);
   add("labor", "🧪", "Gut informiert", "Laborwerte eingetragen", d.labs.length, 1);
+  add("ampel", "🚦", "Ehrlich zu dir", "10 Tage mit der Tagesampel bewertet", (d.ratings ?? []).length, 10);
   return list;
 }

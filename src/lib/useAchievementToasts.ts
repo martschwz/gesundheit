@@ -11,7 +11,7 @@ export function useAchievementToasts() {
   useEffect(() => {
     const settings = d.settings[0];
     if (!loaded || !uid || !settings) return;
-    const done = achievements({ settings, weights: d.weights, meals: d.meals, daily: d.daily, measurements: d.measurements, labs: d.labs }).filter((a) => a.done);
+    const done = achievements({ settings, weights: d.weights, meals: d.meals, daily: d.daily, measurements: d.measurements, labs: d.labs, ratings: d.day_ratings }).filter((a) => a.done);
     const key = `gesundheit:erfolge:${uid}`;
     let seen: string[] | null = null;
     try { seen = JSON.parse(localStorage.getItem(key) ?? "null"); } catch { /* egal */ }

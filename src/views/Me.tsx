@@ -7,6 +7,8 @@ import { currentKg, weightPoints } from "../lib/selectors";
 import type { Settings, Sex } from "../lib/types";
 import { Seg, toast } from "../components/ui";
 import { Reminders } from "./Reminders";
+import { setMode } from "../lib/quick";
+import type { Mode } from "../lib/types";
 
 export function ProfileForm({ initial, onSaved }: { initial?: Settings; onSaved?: () => void }) {
   const weights = useStore((s) => s.data.weights);
@@ -118,6 +120,7 @@ export function Me({ settings }: { settings: Settings }) {
           <button className="btn sm" style={{ marginTop: 10 }} onClick={saveOverrides}>Übernehmen</button>
         </details>
       </section>
+      <ModeCard />
       <Reminders />
       <section className="card grid">
         <h2>Deine Angaben</h2>
@@ -129,5 +132,27 @@ export function Me({ settings }: { settings: Settings }) {
         <div><button className="btn" onClick={() => supabase.auth.signOut()}>Abmelden</button></div>
       </section>
     </div>
+  );
+}
+
+/** Genau zählen oder leicht dranbleiben. */
+function ModeCard() {
+  const missing = useStore((s) => s.missing.includes("prefs"));
+  const mode = useStore((s) => s.data.prefs[0]?.mode ?? "genau");
+  if (missing) return null;
+  const opts: [Mode, string, string][] = [
+    ["genau", "🎯 Genau", "Kalorienring im Mittelpunkt, möglichst alle Mahlzeiten eintragen."],
+    ["leicht", "🌿 Leicht", "Dranbleiben zählt mehr als Genauigkeit: Ampel, Fotos oder ein Satz am Abend genügen."],
+  ];
+  return (
+    <section className="card grid">
+      <h2>Wie möchtest du tracken?</h2>
+      <div className="choices">
+        {opts.map(([k, l, d]) => (
+          <button type="button" key={k} aria-pressed={mode === k} onClick={() => { setMode(k); toast(k === "leicht" ? "Leichter Modus an" : "Genauer Modus an"); }}><b>{l}</b><span>{d}</span></button>
+        ))}
+      </div>
+      <span className="small muted">Du kannst jederzeit wechseln. Deine Daten bleiben gleich.</span>
+    </section>
   );
 }

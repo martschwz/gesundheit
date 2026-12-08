@@ -89,5 +89,11 @@ export type Lab = {
 export type ReminderItem = { key: string; enabled: boolean; time: string };
 export type ReminderSettings = { owner: string; items: ReminderItem[]; tz: string; updated_at?: string };
 
-export type Tables = { settings: Settings; weights: Weight; meals: Meal; favorites: Favorite; daily: Daily; measurements: Measurement; labs: Lab; reminder_settings: ReminderSettings };
+/* ---------- Dranbleiben: Tagesampel und Modus ---------- */
+export type Rating = "gut" | "okay" | "viel";
+export type DayRating = { owner: string; day: string; rating: Rating; updated_at?: string };
+export type Mode = "genau" | "leicht";
+export type Prefs = { owner: string; mode: Mode; updated_at?: string };
+
+export type Tables = { settings: Settings; weights: Weight; meals: Meal; favorites: Favorite; daily: Daily; measurements: Measurement; labs: Lab; reminder_settings: ReminderSettings; day_ratings: DayRating; prefs: Prefs };
 export type TableName = keyof Tables;

@@ -60,7 +60,7 @@ function local(tz: string, d = new Date()) {
 const fmtL = (ml: number) => (ml / 1000).toLocaleString("de-DE", { maximumFractionDigits: 1 });
 
 /** Prüft, ob die Erinnerung nötig ist, und liefert den Text – oder null. */
-async function message(owner: string, key: string, day: string, weekday: string): Promise<{ title: string; body: string } | null> {
+async function message(owner: string, key: string, day: string, weekday: string): Promise<{ title: string; body: string; url?: string } | null> {
   // deno-lint-ignore no-explicit-any
   const count = async (table: string, filter: (q: any) => any) => {
     const { count } = await filter(admin.from(table).select("*", { count: "exact", head: true }).eq("owner", owner));
@@ -68,9 +68,11 @@ async function message(owner: string, key: string, day: string, weekday: string)
   };
   switch (key) {
     case "wiegen":
-      return (await count("weights", (q) => q.eq("day", day))) ? null : { title: "⚖️ Zeit zum Wiegen", body: "Kurz auf die Waage – am besten vor dem Frühstück." };
+      return (await count("weights", (q) => q.eq("day", day))) ? null : { title: "⚖️ Zeit zum Wiegen", body: "Kurz auf die Waage – am besten vor dem Frühstück.", url: `${APP_URL}?view=weight` };
     case "essen":
-      return (await count("meals", (q) => q.eq("day", day))) >= 2 ? null : { title: "🍽️ Schon alles eingetragen?", body: "Ein Foto pro Mahlzeit genügt – dann stimmt deine Bilanz." };
+      if ((await count("meals", (q) => q.eq("day", day))) >= 2) return null;
+      if (await count("day_ratings", (q) => q.eq("day", day))) return null;
+      return { title: "🌙 Wie war dein Tag?", body: "Erzähl in einem Satz, was du gegessen hast – der Coach trägt es für dich ein.", url: `${APP_URL}?view=check` };
     case "trinken": {
       const { data: d } = await admin.from("daily").select("water_ml").eq("owner", owner).eq("day", day).maybeSingle();
       const { data: w } = await admin.from("weights").select("kg").eq("owner", owner).order("day", { ascending: false }).limit(1).maybeSingle();
@@ -83,7 +85,7 @@ async function message(owner: string, key: string, day: string, weekday: string)
     case "bp_abend":
       return (await count("measurements", (q) => q.eq("kind", "bp").eq("day", day).gte("time", "15:00"))) ? null : { title: "❤️ Abendmessung", body: "Zeit für deine Blutdruck-Messung am Abend." };
     case "woche":
-      return weekday === "Sun" ? { title: "📊 Dein Wochenrückblick", body: "Schau dir an, wie deine Woche gelaufen ist – der Coach wertet sie für dich aus." } : null;
+      return weekday === "Sun" ? { title: "📊 Dein Wochenrückblick", body: "Schau dir an, wie deine Woche gelaufen ist – der Coach wertet sie für dich aus.", url: `${APP_URL}?view=coach` } : null;
     default:
       return null;
   }

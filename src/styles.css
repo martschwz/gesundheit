@@ -223,3 +223,17 @@ nav.tabs { scrollbar-width: none; }
   nav.tabs { gap: 2px; justify-content: space-between; }
   nav.tabs button { padding: 7px 10px; font-size: 0.93rem; }
 }
+
+/* Dranbleiben: Schnell-Eintrag, Ampel, Hintergrund-Fotos */
+.addbar { grid-template-columns: 1fr 1fr; }
+.addbar .btn.primary { grid-column: 1 / -1; }
+.ampel { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ampel button { border: 2px solid var(--line); background: var(--surface); border-radius: 14px; padding: 10px 6px; font-size: 1.6rem; cursor: pointer; display: grid; justify-items: center; gap: 2px; }
+.ampel button span { font-size: 0.85rem; font-weight: 800; color: var(--ink); }
+.ampel button[aria-pressed="true"] { border-color: var(--accent); background: var(--surface-2); }
+.job { display: grid; grid-template-columns: 56px 1fr; gap: 10px; align-items: center; }
+.job img { width: 56px; height: 56px; object-fit: cover; border-radius: 10px; }
+.bad-text { color: var(--bad); }
+.chipbtn.ghost { border-style: dashed; color: var(--muted); }
+.addbar { grid-template-columns: repeat(3, 1fr); }
+.addbar .btn:not(.primary) { font-size: 0.92rem; padding: 8px 6px; line-height: 1.2; text-align: center; min-height: 56px; }

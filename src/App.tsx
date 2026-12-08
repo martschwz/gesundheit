@@ -9,12 +9,13 @@ import { MealEditor } from "./views/MealEditor";
 import { WeightView } from "./views/Weight";
 import { Values } from "./views/Values";
 import { Coach } from "./views/Coach";
+import { CheckIn } from "./views/CheckIn";
 import { useAchievementToasts } from "./lib/useAchievementToasts";
 import { Toaster } from "./components/ui";
 import { dayKey } from "./lib/date";
 import type { Meal } from "./lib/types";
 
-export type View = "today" | "add" | "weight" | "werte" | "coach" | "me";
+export type View = "today" | "add" | "check" | "weight" | "werte" | "coach" | "me";
 export type Go = (v: View, opts?: { day?: string; meal?: Meal; mode?: AddMode }) => void;
 export type AddMode = "foto" | "text" | "favorit" | "hand";
 
@@ -26,7 +27,12 @@ export default function App() {
   const settings = useStore((s) => s.data.settings[0]);
   const pending = useStore((s) => s.pending);
   const online = useStore((s) => s.online);
-  const [view, setView] = useState<View>("today");
+  // Benachrichtigungen öffnen die App mit ?view=… (z. B. Abendcheck)
+  const [view, setView] = useState<View>(() => {
+    const v = new URLSearchParams(window.location.search).get("view");
+    if (v) window.history.replaceState(null, "", window.location.pathname);
+    return (["check", "weight", "werte", "coach", "me"] as View[]).includes(v as View) ? (v as View) : "today";
+  });
   const [day, setDay] = useState(dayKey());
   const [meal, setMeal] = useState<Meal | undefined>();
   const [mode, setMode] = useState<AddMode | undefined>();
@@ -60,7 +66,7 @@ export default function App() {
           </div>
           {settings && (
             <nav className="tabs" aria-label="Bereiche">
-              {tabs.map(([v, l]) => <button key={v} aria-current={view === v || (v === "today" && view === "add") ? "page" : undefined} onClick={() => go(v, v === "today" ? { day: dayKey() } : undefined)}>{l}</button>)}
+              {tabs.map(([v, l]) => <button key={v} aria-current={view === v || (v === "today" && (view === "add" || view === "check")) ? "page" : undefined} onClick={() => go(v, v === "today" ? { day: dayKey() } : undefined)}>{l}</button>)}
             </nav>
           )}
         </div>
@@ -82,6 +88,7 @@ export default function App() {
         ) : (
           <div key={`${view}-${nonce}`}>
             {view === "today" && <Today day={day} setDay={setDay} settings={settings} go={go} />}
+            {view === "check" && <CheckIn initialDay={day} onDone={(d) => go("today", { day: d })} />}
             {view === "add" && <MealEditor day={day} meal={meal} initialMode={mode} onDone={() => go("today")} />}
             {view === "weight" && <WeightView settings={settings} />}
             {view === "werte" && <Values settings={settings} />}

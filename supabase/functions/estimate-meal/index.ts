@@ -39,6 +39,39 @@ const SCHEMA = {
   additionalProperties: false,
 };
 
+// Abendcheck: ein ganzer Tag in Worten → mehrere Mahlzeiten
+const ITEM = SCHEMA.properties.items.items;
+const DAY_SCHEMA = {
+  type: "object",
+  properties: {
+    meals: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          slot: { type: "string", enum: ["fruehstueck", "mittag", "abend", "snack"] },
+          title: { type: "string" },
+          items: { type: "array", items: ITEM },
+        },
+        required: ["slot", "title", "items"],
+        additionalProperties: false,
+      },
+    },
+    hint: { type: "string" },
+  },
+  required: ["meals", "hint"],
+  additionalProperties: false,
+};
+
+const DAY_SYSTEM = `Du hilfst bei einem Ernährungstagebuch zum Abnehmen. Die Person erzählt in eigenen Worten, was sie an einem Tag gegessen und getrunken hat – oft ungenau, z. B. "mittags Kantine", "bisschen genascht", "beim Italiener".
+- Teile das in einzelne Mahlzeiten auf. slot: fruehstueck, mittag, abend oder snack (Zwischendurch, Naschen, Getränke außerhalb der Mahlzeiten).
+- title: kurzer deutscher Name der Mahlzeit, z. B. "Currywurst mit Pommes".
+- items: Bestandteile mit name, amount (geschätzte Menge mit Einheit), kcal, protein, carbs, fat (ganze Zahlen, Nährstoffe in Gramm).
+- Bei ungenauen Angaben typische, eher großzügige Portionen annehmen (Restaurant und Kantine eher reichlich, versteckte Fette und Soßen mitrechnen). Kalorienhaltige Getränke (Saft, Limo, Bier, Wein, Milchkaffee) nicht vergessen; Wasser, Tee und schwarzer Kaffee weglassen.
+- Bereits eingetragene Mahlzeiten (falls genannt) NICHT nochmal aufführen.
+- hint: höchstens ein kurzer, freundlicher Satz auf Deutsch, was grob geschätzt wurde. Leer, wenn alles klar ist.
+- Erfinde nichts dazu, was nicht erwähnt wurde. Wurde nichts Essbares genannt, gib eine leere Liste zurück und erkläre es in hint.`;
+
 const SYSTEM = `Du hilfst bei einem Ernährungstagebuch zum Abnehmen. Du schätzt die Nährwerte einer Mahlzeit so realistisch wie möglich.
 - Zerlege die Mahlzeit in ihre Bestandteile (z. B. "Spaghetti", "Bolognese-Soße", "Parmesan"). Getränke nur, wenn sie zu sehen oder genannt sind.
 - name: kurzer deutscher Name. amount: geschätzte Menge mit Einheit, z. B. "180 g", "2 Scheiben", "300 ml".
@@ -63,7 +96,7 @@ Deno.serve(async (req) => {
   const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
   if (!apiKey) return json({ error: "missing_api_key" }, 500);
 
-  let body: { image?: string; mediaType?: string; text?: string };
+  let body: { image?: string; mediaType?: string; text?: string; mode?: string; existing?: string[] };
   try {
     body = await req.json();
   } catch {
@@ -74,13 +107,19 @@ Deno.serve(async (req) => {
   if (!image && !text) return json({ error: "bad_request" }, 400);
   if (image && image.length > 8_000_000) return json({ error: "bad_image" }, 400);
 
+  const day = body.mode === "day";
+  if (day && !text) return json({ error: "bad_request" }, 400);
+  const existing = (body.existing ?? []).slice(0, 20).map((x) => String(x).slice(0, 80));
+
   const content: Anthropic.Beta.BetaContentBlockParam[] = [];
   if (image) content.push({ type: "image", source: { type: "base64", media_type: mediaType as "image/jpeg", data: image } });
   content.push({
     type: "text",
-    text: image
-      ? text ? `Foto meiner Mahlzeit. Meine Notiz dazu: ${text}` : "Foto meiner Mahlzeit."
-      : `Das habe ich gegessen: ${text}`,
+    text: day
+      ? `So war mein Tag:\n${text}${existing.length ? `\n\nBereits eingetragen (nicht nochmal aufführen): ${existing.join("; ")}` : ""}`
+      : image
+        ? text ? `Foto meiner Mahlzeit. Meine Notiz dazu: ${text}` : "Foto meiner Mahlzeit."
+        : `Das habe ich gegessen: ${text}`,
   });
 
   const client = new Anthropic({ apiKey });
@@ -90,13 +129,13 @@ Deno.serve(async (req) => {
       // Für genauere Schätzungen hier "claude-sonnet-5-5" oder "claude-opus-5-5" eintragen.
       model: "claude-haiku-5-5",
       max_tokens: 16000,
-      system: SYSTEM,
-      output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA } },
+      system: day ? DAY_SYSTEM : SYSTEM,
+      output_config: { effort: "medium", format: { type: "json_schema", schema: day ? DAY_SCHEMA : SCHEMA } },
       messages: [{ role: "user", content }],
     });
     if (response.stop_reason === "refusal") return json({ error: "refused" }, 422);
     const block = response.content.find((b) => b.type === "text");
-    if (!block || block.type !== "text") return json({ title: "", items: [], hint: "" });
+    if (!block || block.type !== "text") return json(day ? { meals: [], hint: "" } : { title: "", items: [], hint: "" });
     return json(JSON.parse(block.text));
   } catch (e) {
     if (e instanceof Anthropic.RateLimitError) return json({ error: "rate_limited" }, 429);

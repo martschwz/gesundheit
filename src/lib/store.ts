@@ -21,7 +21,7 @@ export type State = {
   online: boolean;
 };
 
-const emptyData = (): Data => ({ settings: [], weights: [], meals: [], favorites: [], daily: [], measurements: [], labs: [], reminder_settings: [] });
+const emptyData = (): Data => ({ settings: [], weights: [], meals: [], favorites: [], daily: [], measurements: [], labs: [], reminder_settings: [], day_ratings: [], prefs: [] });
 
 let state: State = {
   session: null,
@@ -61,6 +61,8 @@ const PK: { [K in TableName]: (keyof Tables[K])[] } = {
   measurements: ["id"],
   labs: ["id"],
   reminder_settings: ["owner"],
+  day_ratings: ["owner", "day"],
+  prefs: ["owner"],
 };
 function keyOf<K extends TableName>(t: K, row: Partial<Tables[K]>): string {
   return PK[t].map((k) => String(row[k])).join("|");
@@ -179,7 +181,7 @@ export const newId = () => crypto.randomUUID();
 /* ---------- Laden ---------- */
 const TABLES: TableName[] = ["settings", "weights", "meals", "favorites"];
 // Tabellen aus späteren Datenbank-Updates hier eintragen: fehlen sie, läuft die App trotzdem weiter
-const OPTIONAL_TABLES: TableName[] = ["daily", "measurements", "labs", "reminder_settings"];
+const OPTIONAL_TABLES: TableName[] = ["daily", "measurements", "labs", "reminder_settings", "day_ratings", "prefs"];
 const WERTE_TABLES: TableName[] = ["daily", "measurements", "labs"];
 
 async function fetchAll<K extends TableName>(t: K): Promise<Tables[K][]> {

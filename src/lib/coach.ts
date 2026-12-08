@@ -24,7 +24,7 @@ function saveWeek(w: { text: string; at: string }) {
 
 function context(): string {
   const d = getState().data;
-  return coachContext({ settings: d.settings[0], weights: d.weights, meals: d.meals, daily: d.daily, measurements: d.measurements, labs: d.labs, favorites: [...d.favorites].sort((a, b) => b.uses - a.uses) });
+  return coachContext({ settings: d.settings[0], weights: d.weights, meals: d.meals, daily: d.daily, measurements: d.measurements, labs: d.labs, ratings: d.day_ratings, favorites: [...d.favorites].sort((a, b) => b.uses - a.uses) });
 }
 
 async function call(body: Record<string, unknown>): Promise<string> {
